@@ -74,7 +74,7 @@ const mods = {
   models: [
     { id: 'deepseek-v4-flash', name: 'DeepSeek-V4.1-Flash', reasoning: { defaultEffort: 'medium', efforts: [{ id: 'low' }, { id: 'medium' }, { id: 'high' }] } },
     { id: 'deepseek-v4-pro', name: 'DeepSeek-V4.1-Pro', reasoning: { defaultEffort: 'high', efforts: [{ id: 'low' }, { id: 'medium' }, { id: 'high' }, { id: 'xhigh' }, { id: 'ultra' }] } },
-    { id: 'provider-specific', name: 'Provider Specific', reasoning: { defaultEffort: 'ultra', reasoningEfforts: { low: 'low', max: { id: 'max', label: 'Max' }, ultra: { id: 'ultra', label: 'Ultra' } } } },
+    { id: 'provider-specific', name: 'Provider Specific', reasoning: { defaultEffort: 'max', reasoningEfforts: { low: 'low', max: 'ultra' } } },
   ],
 };
 const snapshot = {
@@ -92,7 +92,7 @@ const slotsApi = {
   register(options, component) { captured = { options, component }; return { dispose() {} }; },
   entries: () => [], entriesOfSlot: () => [],
 };
-const scope = { slots: slotsApi, modelDirectories: { directoryFor: () => ({ store: directory, load: async () => {}, select: async () => ({ ok: true }) }) }, sessions: { subagentAddress: () => undefined }, remote: {}, connection: { rpc: { call: async () => ({ ok: true, value: { mode: 'off' } }) } } };
+const scope = { slots: slotsApi, modelDirectories: { directoryFor: () => ({ store: directory, load: async () => {}, select: async (selection) => { selections.push(selection); return { ok: true }; } }) }, sessions: { subagentAddress: () => undefined }, remote: {}, connection: { rpc: { call: async () => ({ ok: true, value: { mode: 'off' } }) } } };
 const ctx = {
   slots: slotsApi,
   connection: { rpc: { call: async () => ({ ok: true, value: { mode: 'off' } }) } },
@@ -188,19 +188,24 @@ assert.equal(elementsWithClass(offTree, 'cg-model-slider-shell').length, 1, 'the
 assert.ok(!JSON.stringify(offTree).includes('cg-model-meteors'), 'the flowing shower is not drawn on an off track');
 snapshot.current.reasoningEffort = 'medium';
 
-// Provider-specific names and catalog shapes remain literal and selectable: `max` and `ultra` must not
-// collapse into the generic `Max` label or disappear when the host uses an id->value map.
-snapshot.current = { provider: 'deepseek-account', model: 'provider-specific', reasoningEffort: 'ultra' };
+// Provider-specific mappings keep the selectable key (`max`) separate from its wire value (`ultra`).
+snapshot.current = { provider: 'deepseek-account', model: 'provider-specific', reasoningEffort: 'max' };
 stateCursor = 0;
 stateOverrides[0] = true;
 stateOverrides[1] = 'effort';
 const providerSpecificTree = captured.component(props);
-assert.ok(textOf(providerSpecificTree).includes('Ultra'), 'provider-specific ultra tier renders');
+assert.ok(textOf(providerSpecificTree).includes('Ultra'), 'max mapped to ultra renders Ultra');
 const providerSpecificSlider = elementsWithClass(providerSpecificTree, 'cg-model-slider')[0];
-assert.equal(providerSpecificSlider?.props.max, 2, 'provider-specific max and ultra tiers both remain on the slider');
-assert.equal(providerSpecificSlider?.props['aria-valuetext'], 'Ultra', 'provider-specific ultra remains the selected callable id');
-// The slider's chooseLevel implementation uses `step.id` directly when writing to directory.select();
-// the render fixture above verifies the `ultra` step is present and remains the selected value.
+assert.equal(providerSpecificSlider?.props.max, 1, 'the max key remains a single selectable tier');
+assert.equal(providerSpecificSlider?.props['aria-valuetext'], 'Ultra', 'the mapped wire value supplies the label');
+snapshot.current = { provider: 'deepseek-account', model: 'provider-specific', reasoningEffort: 'low' };
+stateCursor = 0;
+stateOverrides[0] = true;
+stateOverrides[1] = 'effort';
+const providerSpecificLowTree = captured.component(props);
+const providerSpecificLowSlider = elementsWithClass(providerSpecificLowTree, 'cg-model-slider')[0];
+await providerSpecificLowSlider.props.onPointerUp({ currentTarget: { value: '1' } });
+assert.deepEqual(selections.at(-1), { provider: 'deepseek-account', model: 'provider-specific', reasoningEffort: 'max' }, 'mapped ultra still selects max');
 snapshot.current = { provider: 'deepseek-account', model: 'deepseek-v4-flash', reasoningEffort: 'medium' };
 
 // A GPT model whose catalog row stops at `xhigh` is the one case the panel can name a concrete fix
@@ -219,7 +224,8 @@ stateCursor = 0;
 stateOverrides[0] = true;
 stateOverrides[1] = 'effort';
 const gptUltraTree = captured.component(props);
-assert.match(textOf(gptUltraTree), /Ultra/, 'GPT max is displayed as Ultra');
+assert.match(textOf(gptUltraTree), /Max/, 'GPT max is displayed as Max when the mapping value is max');
+assert.doesNotMatch(textOf(gptUltraTree), /Ultra/, 'GPT max is not relabeled as Ultra without an ultra mapping');
 snapshot.current.reasoningEffort = 'medium';
 
 // A retained official/API model that is absent from the current catalog must explain the ID/provider

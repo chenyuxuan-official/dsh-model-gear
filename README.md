@@ -162,7 +162,7 @@ dsh-model-gear UI
 directory.select({ reasoningEffort: 原始档位 ID })
 ```
 
-因此不同用户安装同一个插件时，会显示各自 profile 实际提供的档位。`max`、`xhigh` 和未来新增 ID 都保持原值，不会互相映射。插件兼容 `reasoning.efforts`、`reasoning.levels` 和 `reasoning.reasoningEfforts` 三种目录形状。
+因此不同用户安装同一个插件时，会显示各自 profile 实际提供的档位。选择键（例如 `max`、`xhigh` 和未来新增 ID）保持原值；如果 `reasoningEfforts` 是 `max: ultra` 这样的映射，面板会把 `max` 显示为 `Ultra`，但选择时仍提交键 `max`。插件兼容 `reasoning.efforts`、`reasoning.levels` 和 `reasoning.reasoningEfforts` 三种目录形状。
 
 ### 合法档位集合（重要）
 
@@ -175,15 +175,15 @@ off  minimal  low  medium  high  xhigh  max
 `ultra` 不是合法的**键**，但可以作为合法的**值**。正确区分是：
 
 ```yaml
-# 键 = DSH 选择器显示的等级；值 = 发给网关的 wire spelling
+# 键 = DSH 选择器提交的等级；值 = 发给网关的 wire spelling
 max: ultra
 ```
 
-因此 `ultra: ultra` 会触发 schema 错误（该 provider 整体加载失败），而 `max: ultra` 是官方文档支持的映射：选择器显示 `Max`，请求发给网关的值是 `ultra`。截图里的 `Ultra` 说明当前选择器/插件把这个合法 wire 值直接作为了显示标签，属于 UI 展示问题，不代表 DSH 的 selectable key 是 `ultra`。
+因此 `ultra: ultra` 会触发 schema 错误（该 provider 整体加载失败），而 `max: ultra` 是合法映射：选择器提交 `max`，请求可由适配器按配置发送 `ultra`。插件现在只在配置值确实是 `ultra` 时显示 `Ultra`；`max: max` 显示 `Max`。
 
-CPA 当前这个路由实测只接受 `low / medium / high / xhigh / max` 作为请求值，所以本机 GPT 配置采用 `max: max`。如果某个上游明确要求 `ultra`，应配置 `max: ultra`，而不是增加 `ultra:` 键。
+实际可用的 wire 值仍由上游请求目标决定；如果目标只接受 `max`，保留 `max: max`，如果目标明确接受 `ultra`，才使用 `max: ultra`，不要增加 `ultra:` 键。
 
-GPT 模型想要顶层档位的正确写法：
+GPT 模型想要使用不同的顶层 wire 值时，正确写法是：
 
 ```yaml
 reasoningEfforts:
@@ -191,10 +191,10 @@ reasoningEfforts:
   medium: medium
   high: high
   xhigh: xhigh
-  max: max
+  max: ultra   # 上游明确接受 ultra 时才这样写
 ```
 
-重启 DSH 后，模型目录会重新组合，插件读取并显示 `max`。插件本身不会给没有声明或上游不支持的模型虚构档位；这样 UI 中显示的值与实际提交给宿主的 `reasoningEffort` 保持一致。
+如果上游接受的是 `max`，则写成 `max: max`。面板会分别显示 `Ultra` 或 `Max`，但两种配置的 DSH 选择键都仍然是 `max`。
 
 ### 档位修复（宿主 API）
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- 修正推理等级显示：不再把所有 GPT/Codex 的 `max` 硬编码显示为 `Ultra`。
+- `reasoningEfforts` 现在区分选择键和 API 参数值：`max: max` 显示 `Max`，`max: ultra` 显示 `Ultra`，但两者选择时都提交键 `max`。
+
 ## 1.3.5
 
 - 健康状态下隐藏档位诊断：当当前模型目录正常、档位完整且 provider/model 匹配时，面板不再显示重复的「档位诊断」状态栏。
